@@ -29,3 +29,4 @@ header,footer{background:white}.mast .dcmark{width:49px}.mast .name{font-family:
 html{scroll-padding-top:var(--header-height,88px)}
 header{position:sticky;top:0;z-index:8}
 .skip{position:fixed;z-index:9}
+main .folio .opener h2,main .entry h2,main .profile h1,main .recordtitle h1,main .archive h2{font-family:var(--serif);font-weight:400;letter-spacing:-.05em}main .archive h2,main .entry h2{font-weight:500;letter-spacing:-.04em}
