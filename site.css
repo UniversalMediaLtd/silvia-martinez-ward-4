@@ -306,7 +306,7 @@ footer .campaign-disclaimer { justify-self: start; text-align: left; }
 
 .vision-share { display: block; }
 .vision-share-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.25rem), 1fr)); gap: .5rem; padding: 3px 3px .4rem; }
-.vision-share-row > :is(a, button) {
+.vision-share-row > :is(a, button), .vision-share-row > .instagram-share > summary {
   min-width: 0;
   height: 44px;
   justify-content: center;
@@ -320,8 +320,13 @@ footer .campaign-disclaimer { justify-self: start; text-align: left; }
   line-height: 1.12;
 }
 
-.vision-share-row > :is(a, button):hover { background: var(--board); border-color: var(--board); }
-.vision-share-row > :is(a, button):focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
+.vision-share-row > :is(a, button):hover, .vision-share-row > .instagram-share > summary:hover { background: var(--board); border-color: var(--board); }
+.vision-share-row > :is(a, button):focus-visible, .vision-share-row > .instagram-share > summary:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
 .vision-share output:not(:empty) { display: block; margin-top: .5rem; }
 .vision-share .instagram-share-help { margin: .65rem 0 0; padding: .75rem; background: #f1f5fa; }
 .vision-share .instagram-share-help p { margin: 0 0 .65rem; }
+
+.vision-share-row > .instagram-share[open] { grid-column: 1 / -1; }
+.vision-share-row > .instagram-share > summary { display: flex; align-items: center; width: 100%; list-style: none; }
+.vision-share-row > .instagram-share[open] > summary { width: auto; padding-inline: .7rem; }
+.vision-share-row > .instagram-share > summary::-webkit-details-marker { display: none; }
