@@ -1,34 +1,39 @@
 document.querySelectorAll('.committee-signup').forEach(form => {
-  const button = form.querySelector('button');
-  const inbox = form.dataset.inbox;
-  const spanish = form.closest('[lang]').lang === 'es';
-  const boxes = [...form.querySelectorAll('[name="interest"]')];
+  const spanish = document.documentElement.lang === 'es';
+  const button = form.querySelector('button[type="submit"]');
+  const status = form.querySelector('.signup-status');
+  const choices = [...form.querySelectorAll('[name="interest"]')];
+
   function validateChoices() {
-    const message = spanish ? 'Selecciona al menos una opción.' : 'Choose at least one option.';
-    boxes[0].setCustomValidity(boxes.some(box => box.checked) ? '' : message);
+    choices[0].setCustomValidity(choices.some(choice => choice.checked) ? '' :
+      (spanish ? 'Selecciona al menos una opción.' : 'Choose at least one option.'));
   }
-  boxes.forEach(box => box.addEventListener('change', validateChoices));
+
+  choices.forEach(choice => choice.addEventListener('change', validateChoices));
   validateChoices();
-  button.disabled = !inbox;
-  form.addEventListener('submit', event => {
+  button.disabled = false;
+  form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!inbox || !form.reportValidity()) return;
-    const values = new FormData(form);
-    const interests = values.getAll('interest').join(', ');
-    const fields = [
-      ['name', spanish ? 'Nombre' : 'Name'],
-      ['email', spanish ? 'Correo electrónico' : 'Email'],
-      ['phone', spanish ? 'Teléfono' : 'Phone'],
-      ['organization', spanish ? 'Organización' : 'Organization'],
-      ['details', spanish ? 'Detalles' : 'Details']
-    ];
-    const lines = [interests, ''];
-    for (const [key, label] of fields) {
-      const value = values.get(key)?.trim();
-      if (value) lines.push(label + ': ' + value);
+    if (button.disabled || !form.reportValidity()) return;
+    const fields = new FormData(form);
+    const request = { ...Object.fromEntries(fields), interest: fields.getAll('interest') };
+    button.disabled = true;
+    status.textContent = spanish ? 'Enviando tu solicitud…' : 'Sending your request…';
+    try {
+      const response = await fetch('/api/get-involved', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(request)
+      });
+      if (!response.ok) throw new Error('Submission failed');
+      form.reset();
+      validateChoices();
+      status.textContent = spanish ? 'Gracias. El comité recibió tu solicitud.' : 'Thank you. Your request was sent to the committee.';
+    } catch {
+      status.textContent = spanish ? 'No se pudo enviar tu solicitud. Inténtalo de nuevo o escribe a hello@silvia4ward4.com.' :
+        'Your request could not be sent. Try again or email hello@silvia4ward4.com.';
+    } finally {
+      button.disabled = false;
     }
-    const subject = (spanish ? 'Solicitud al comité' : 'Committee signup') + ' · ' + interests;
-    location.href = 'mailto:' + inbox + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(lines.join('\r\n'));
-    form.querySelector('.signup-status').textContent = spanish ? 'Envía el correo para completar tu solicitud. También puedes escribir a ' + inbox + '.' : 'Send the email to complete your request. You can also write directly to ' + inbox + '.';
   });
 });

@@ -2,18 +2,21 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createSheetsWriter } from './sheets-signup.mjs';
 
-const { SENDGRID_API_KEY, SENDGRID_FROM_EMAIL, SIGNUP_TO_EMAIL, GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON, PORT = 8080 } = process.env;
+const { GOOGLE_MAIL_CLIENT_ID, GOOGLE_MAIL_CLIENT_SECRET, GOOGLE_MAIL_REFRESH_TOKEN,
+  GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON, PORT = 8080 } = process.env;
+const googleMailReady = Boolean(GOOGLE_MAIL_CLIENT_ID && GOOGLE_MAIL_CLIENT_SECRET && GOOGLE_MAIL_REFRESH_TOKEN);
 const appendSignup = GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON
   ? createSheetsWriter(GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON)
   : null;
-const mime = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml' };
+const mime = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml' };
 const scriptFiles = new Set(['/header.js', '/signup.js', '/home-signup.js', '/sms-policy-modals.js']);
+const signupInbox = 'hello@silvia4ward4.com';
 const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const smsDisclosure = 'Recurring campaign updates, events, and volunteer opportunities from Silvia Martinez for Ward 4. Frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is optional.';
 
-async function signup(req, res) {
+async function signup(req, res, involved) {
   res.setHeader('Cache-Control', 'no-store');
-  if (!appendSignup && (!SENDGRID_API_KEY || !emailFormat.test(SIGNUP_TO_EMAIL ?? '') || !/^[^\s@]+@silviamartinez\.org$/i.test(SENDGRID_FROM_EMAIL ?? ''))) {
+  if (!googleMailReady && (involved || !appendSignup)) {
     return res.writeHead(503).end();
   }
   if (req.headers['content-type']?.split(';')[0] !== 'application/json' ||
@@ -28,6 +31,7 @@ async function signup(req, res) {
   let data;
   try { data = JSON.parse(raw); } catch { return res.writeHead(400).end(); }
   const field = key => typeof data?.[key] === 'string' ? data[key].trim() : '';
+  if (involved) return sendInvolvement(data, field, res);
   const first = field('first');
   const last = field('last');
   const phone = field('phone');
@@ -39,7 +43,7 @@ async function signup(req, res) {
     return res.writeHead(422).end();
   }
   const timestamp = new Date().toISOString();
-  if (appendSignup) {
+  if (!googleMailReady && appendSignup) {
     await appendSignup([timestamp, first, last, email, phone, district, sms ? smsDisclosure : '']);
     return res.writeHead(204).end();
   }
@@ -47,25 +51,78 @@ async function signup(req, res) {
   if (district) lines.push('ANC/SMD: ' + district);
   lines.push('SMS consent: ' + (sms ? 'Yes' : 'No'), 'Submitted at (UTC): ' + timestamp);
   if (sms) lines.push('SMS disclosure v1: ' + smsDisclosure);
-  const response = await fetch('https://api.sendgrid.com/v3/mail/send', {
+  return sendNotification(email, 'New campaign website signup', lines, res);
+}
+
+async function sendInvolvement(data, field, res) {
+  const choices = new Set([
+    'Volunteer', 'Host a meet and greet', 'Request an interview',
+    'Request a meeting', 'Offer vendor services',
+    'Hacer voluntariado', 'Organizar un encuentro con Silvia', 'Solicitar una entrevista',
+    'Solicitar una reunión', 'Ofrecer servicios como proveedor'
+  ]);
+  const interests = data?.interest;
+  const email = field('email');
+  const name = field('name');
+  if (!name || name.length > 200 || email.length > 200 || !emailFormat.test(email) ||
+      /[\r\n]/.test(email) || !Array.isArray(interests) || !interests.length ||
+      interests.length > 5 || !interests.every(value => choices.has(value))) {
+    return res.writeHead(422).end();
+  }
+  const lines = [
+    'Interests: ' + [...new Set(interests)].join(', '),
+    'Name: ' + name,
+    'Email: ' + email,
+    'Phone: ' + field('phone').slice(0, 200),
+    'Organization: ' + field('organization').slice(0, 200),
+    'Details: ' + field('details').slice(0, 900),
+    'Submitted at (UTC): ' + new Date().toISOString()
+  ];
+  return sendNotification(email, 'New Get Involved request', lines, res);
+}
+
+async function sendNotification(email, subject, lines, res) {
+  const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
-    signal: AbortSignal.timeout(10000),
-    headers: { Authorization: 'Bearer ' + SENDGRID_API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      personalizations: [{ to: [{ email: SIGNUP_TO_EMAIL }] }],
-      from: { email: SENDGRID_FROM_EMAIL, name: 'Silvia Martinez for Ward 4' },
-      reply_to: { email },
-      subject: 'New campaign website signup',
-      content: [{ type: 'text/plain', value: lines.join('\n') }]
+    signal: AbortSignal.timeout(8000),
+    body: new URLSearchParams({
+      client_id: GOOGLE_MAIL_CLIENT_ID,
+      client_secret: GOOGLE_MAIL_CLIENT_SECRET,
+      refresh_token: GOOGLE_MAIL_REFRESH_TOKEN,
+      grant_type: 'refresh_token'
     })
   });
-  return res.writeHead(response.status === 202 ? 204 : 502).end();
+  if (!tokenResponse.ok) return res.writeHead(502).end();
+  const { access_token: accessToken } = await tokenResponse.json();
+  if (!accessToken) return res.writeHead(502).end();
+
+  const message = [
+    'From: Silvia Martinez for Ward 4 <' + signupInbox + '>',
+    'To: ' + signupInbox,
+    'Reply-To: ' + email,
+    'Subject: ' + subject,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    Buffer.from(lines.join('\r\n'), 'utf8').toString('base64').match(/.{1,76}/g).join('\r\n')
+  ].join('\r\n');
+  const mailbox = encodeURIComponent(signupInbox);
+  const response = await fetch(`https://gmail.googleapis.com/gmail/v1/users/${mailbox}/messages/send`, {
+    method: 'POST',
+    signal: AbortSignal.timeout(10000),
+    headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ raw: Buffer.from(message, 'utf8').toString('base64url') })
+  });
+  return res.writeHead(response.ok ? 204 : 502).end();
 }
 
 createServer(async (req, res) => {
   try {
     const path = new URL(req.url, 'http://localhost').pathname;
-    if (req.method === 'POST' && path === '/api/signup') return await signup(req, res);
+    if (req.method === 'POST' && (path === '/api/signup' || path === '/api/get-involved')) {
+      return await signup(req, res, path === '/api/get-involved');
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();
     if (path === '/dc-service/' || path === '/dc-service') return res.writeHead(301, { Location: '/meet-silvia/#c4' }).end();
     if (path === '/es/servicio-en-dc/' || path === '/es/servicio-en-dc') return res.writeHead(301, { Location: '/es/conoce-a-silvia/#c4' }).end();
@@ -76,7 +133,7 @@ createServer(async (req, res) => {
     const relative = path.endsWith('/') ? path + 'index.html' : path;
     const extension = relative.split('.').at(-1);
     if (!/^\/[a-z0-9/_.-]+$/i.test(relative) || relative.includes('..') ||
-        !(extension === 'html' || path === '/site.css' || scriptFiles.has(path) || (path.startsWith('/assets/') && ['jpg','png','webp','svg'].includes(extension)))) {
+        !(extension === 'html' || path === '/site.css' || scriptFiles.has(path) || (path.startsWith('/assets/') && (['jpg','png','webp','svg'].includes(extension) || ['/assets/Silvia-Martinez-Vitae.pdf', '/assets/Silvia-Martinez-Vitae-ES.pdf'].includes(path))))) {
       return res.writeHead(404).end();
     }
     const file = await readFile(new URL('.' + relative, import.meta.url));
