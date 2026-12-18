@@ -418,3 +418,48 @@ img[data-photo-light="archival"] { filter:brightness(1.11) contrast(.97); }
 .vision-share-row > .instagram-share > summary { display: flex; align-items: center; width: 100%; list-style: none; }
 .vision-share-row > .instagram-share[open] > summary { width: auto; padding-inline: .7rem; }
 .vision-share-row > .instagram-share > summary::-webkit-details-marker { display: none; }
+
+/* Silvia in Action */
+.action-page {
+  padding-block: clamp(2.25rem, 5vw, 5rem);
+}
+.action-page h1 {
+  margin-bottom: clamp(1.6rem, 3vw, 2.8rem);
+  font-size: clamp(2.6rem, 6vw, 5rem);
+  text-align: center;
+}
+.action-gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: clamp(1rem, 2.5vw, 2rem);
+  align-items: center;
+  max-width: 1080px;
+  margin-inline: auto;
+}
+.action-photo {
+  margin: 0;
+  padding: clamp(.3rem, .8vw, .6rem);
+  border: 2px solid #143c76;
+  background: #fff;
+}
+.action-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.action-photo--presentation {
+  grid-column: 2;
+  grid-row: span 2;
+}
+.action-photo--statehood img { filter: brightness(1.09) contrast(1.04) saturate(1.07); }
+.action-photo--presentation img { filter: brightness(1.15) contrast(1.03) saturate(.93); }
+.action-photo--exhibition img { filter: brightness(1.1) contrast(1.04); }
+.action-photo--dnc img,
+.action-photo--students img { filter: brightness(1.06) contrast(1.03); }
+@media (max-width: 1050px) {
+  .mast nav { flex-wrap: wrap; }
+}
+@media (max-width: 620px) {
+  .action-gallery { grid-template-columns: minmax(0, 1fr); }
+  .action-photo--presentation { grid-column: auto; grid-row: auto; }
+}
