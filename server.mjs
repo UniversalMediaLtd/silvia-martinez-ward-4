@@ -38,18 +38,19 @@ async function signup(req, res, involved) {
   const email = field('email');
   const district = field('district');
   const sms = field('sms') === 'yes';
+  const emailConsent = field('emailConsent') === 'yes';
   if ([first, last, phone, email, district].some(value => value.length > 254 || /[\r\n]/.test(value)) ||
-      !first || !last || !emailFormat.test(email) || !/^\+?1?\d{10}$/.test(phone.replace(/[\s().-]/g, ''))) {
+      !first || !last || !emailConsent || !emailFormat.test(email) || !/^\+?1?\d{10}$/.test(phone.replace(/[\s().-]/g, ''))) {
     return res.writeHead(422).end();
   }
   const timestamp = new Date().toISOString();
   if (!googleMailReady && appendSignup) {
-    await appendSignup([timestamp, first, last, email, phone, district, sms ? smsDisclosure : '']);
+    await appendSignup([timestamp, first, last, email, phone, district, sms ? smsDisclosure : '', 'Yes (homepage email disclosure v1)']);
     return res.writeHead(204).end();
   }
   const lines = ['First Name: ' + first, 'Last Name: ' + last, 'Mobile Phone: ' + phone, 'Email: ' + email];
   if (district) lines.push('ANC/SMD: ' + district);
-  lines.push('SMS consent: ' + (sms ? 'Yes' : 'No'), 'Submitted at (UTC): ' + timestamp);
+  lines.push('Email marketing consent: Yes (homepage email disclosure v1)', 'SMS consent: ' + (sms ? 'Yes' : 'No'), 'Submitted at (UTC): ' + timestamp);
   if (sms) lines.push('SMS disclosure v1: ' + smsDisclosure);
   return sendNotification(email, 'New campaign website signup', lines, res);
 }

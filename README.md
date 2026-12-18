@@ -35,5 +35,5 @@ integration is retired.
 
 When the Sheets secret is present and Gmail OAuth is unconfigured, the endpoint uses Sheets.
 It appends to Form Responses 1 in the order timestamp, first name, last name,
-email, phone, ANC/SMD, and optional SMS consent. Keep these columns in order.
+email, phone, ANC/SMD, optional SMS consent, and email marketing consent. Keep these columns in order.
 Use a synthetic signup after deployment to verify a new row before launch.

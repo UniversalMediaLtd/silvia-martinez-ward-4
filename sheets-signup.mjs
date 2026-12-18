@@ -3,7 +3,7 @@ import { createSign } from 'node:crypto';
 const tokenUrl = 'https://oauth2.googleapis.com/token';
 const scope = 'https://www.googleapis.com/auth/spreadsheets';
 const spreadsheetId = '1h1Q8EuJ4qZ3YKhyv8XIfPvGy1g82ypUx104w7N-IRRw';
-const range = encodeURIComponent("'Form Responses 1'!A:G");
+const range = encodeURIComponent("'Form Responses 1'!A:H");
 
 export function createSheetsWriter(credentialJson, fetchRequest = fetch) {
   const { client_email: issuer, private_key: key } = JSON.parse(credentialJson);
